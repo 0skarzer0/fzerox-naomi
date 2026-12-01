@@ -560,6 +560,115 @@ static void fps_draw(void) {
 
 static unsigned sFogColor;
 
+#ifdef FZX_ELAN_TEST
+/* Prueba del ELAN (NAOMI 2): un triángulo transformado por el ELAN al final de la lista opaca. Formato de las órdenes
+ * según flycast/core/hw/pvr/elan.cpp y elan_struct.h: paquetes de 32 bytes con el bit naomi2 (27) en la PCW; las
+ * listas largas en la RAM del ELAN (0x0A000000) y una orden Link por el puerto de órdenes (0x09000000). */
+#define ELAN_REG(o) (*(volatile uint32_t *) (0xA8800000 + (o)))
+#define ELAN_CMD ((volatile uint32_t *) 0xA9000000)
+#define ELAN_RAM ((volatile uint32_t *) 0xAA000000)
+unsigned gPortElanState[8];   /* depuración: id, revisión, cola, estado antes/después */
+
+static void elan_put(volatile uint32_t **pp, uint32_t v) {
+    *(*pp)++ = v;
+}
+
+static void elan_putf(volatile uint32_t **pp, float f) {
+    union {
+        float f;
+        uint32_t u;
+    } c;
+
+    c.f = f;
+    *(*pp)++ = c.u;
+}
+
+static void elan_test(void) {
+    volatile uint32_t *w = ELAN_RAM;
+    volatile uint32_t *start = w;
+    pvr_poly_cxt_t cxt;
+    pvr_poly_hdr_t hdr;
+    uint32_t bytes;
+    int i;
+    static const float vx[3] = { -1.0f, 1.0f, 0.0f }, vy[3] = { -1.0f, -1.0f, 1.0f };
+    static const uint32_t col[3] = { 0xFFFF0000, 0xFF00FF00, 0xFF0000FF };
+
+    gPortElanState[0] = ELAN_REG(0);
+    gPortElanState[1] = ELAN_REG(4);
+    gPortElanState[2] = ELAN_REG(0xC);
+    gPortElanState[3] = ELAN_REG(0x74);
+    if (gPortElanState[0] != 0xe1ad0000) {
+        return;   /* sin ELAN (Dreamcast, NAOMI 1) */
+    }
+    /* matriz de proyección: x = fx * x/z + tx, y = fy * y/z + ty (en negativo, como en Katana) */
+    elan_put(&w, 0x08000300);
+    elan_put(&w, 0);
+    elan_putf(&w, 579.411194f);
+    elan_putf(&w, -320.0f);
+    elan_putf(&w, -579.411194f);
+    elan_putf(&w, -240.0f);
+    elan_put(&w, 0);
+    elan_put(&w, 0);
+    /* matriz de instancia: identidad */
+    elan_put(&w, 0x08000400);
+    elan_put(&w, 0xf);
+    elan_put(&w, 0x7f);
+    for (i = 0; i < 5; i++)
+        elan_put(&w, 0);
+    elan_put(&w, 0x08000200);
+    elan_putf(&w, 0.0f);
+    for (i = 0; i < 9; i++)
+        elan_putf(&w, (i == 0 || i == 4 || i == 8) ? 1.0f : 0.0f);
+    elan_putf(&w, 0.0f);
+    for (i = 0; i < 4; i++)
+        elan_put(&w, 0);
+    elan_put(&w, 0x08000100);
+    elan_putf(&w, 0.1f);                     /* near */
+    for (i = 0; i < 12; i++)                 /* tm00..tm32 */
+        elan_putf(&w, (i == 0 || i == 4 || i == 8) ? 1.0f : 0.0f);
+    elan_putf(&w, 10000.0f);                 /* far */
+    elan_putf(&w, 10.0f);                    /* 1 / near */
+    /* lista inmediata: 3 vértices con color (VR), gouraud, lista opaca */
+    pvr_poly_cxt_col(&cxt, PVR_LIST_OP_POLY);
+    cxt.gen.culling = PVR_CULLING_NONE;
+    cxt.depth.comparison = PVR_DEPTHCMP_ALWAYS;
+    pvr_poly_compile(&hdr, &cxt);
+    elan_put(&w, 0x08000702);
+    elan_put(&w, hdr.mode1);
+    elan_put(&w, hdr.mode2);
+    elan_put(&w, hdr.mode3);
+    elan_put(&w, 0);
+    elan_put(&w, 0);
+    elan_put(&w, 0x42);                      /* VTX_TYPE_VR */
+    elan_put(&w, 3);
+    for (i = 0; i < 3; i++) {
+        elan_put(&w, i == 2 ? 0x80000000u : 0);   /* fin de tira en el tercero */
+        elan_putf(&w, vx[i]);
+        elan_putf(&w, vy[i]);
+        elan_putf(&w, 5.0f);
+        elan_put(&w, col[i]);
+        elan_put(&w, col[i]);
+    }
+    /* sin relleno: 32 bytes a cero serían, para la PVR, un fin de lista */
+    bytes = (uint32_t) ((uintptr_t) w - (uintptr_t) start);
+    /* Link: ejecutar la lista de la RAM del ELAN */
+    ELAN_CMD[0] = 0x08000F00;
+    ELAN_CMD[1] = 0;                         /* desplazamiento en la RAM del ELAN */
+    ELAN_CMD[2] = 0x09000000;
+    ELAN_CMD[3] = bytes;
+    ELAN_CMD[4] = 0;
+    ELAN_CMD[5] = 0;
+    ELAN_CMD[6] = 0;
+    ELAN_CMD[7] = 0;                         /* la octava palabra la lanza */
+    for (i = 0; i < 100000 && ELAN_REG(0xC) >= 2; i++)
+        ;
+    gPortElanState[4] = ELAN_REG(0xC);
+    gPortElanState[5] = ELAN_REG(0x74);
+    gPortElanState[6] = bytes;
+    gPortElanState[7]++;
+}
+#endif
+
 void gb_fog_color(unsigned rgba) {
     sFogColor = rgba;
 }
@@ -588,6 +697,10 @@ void gb_frame_end(void) {
 
             pvr_prim(&sQ[l].u[i], (size_t) k * 32);
         }
+#ifdef FZX_ELAN_TEST
+        if (l == 0)
+            elan_test();
+#endif
         pvr_list_finish();
     }
     gPortStage = 22;

@@ -386,3 +386,33 @@ Trampas encontradas (ya resueltas en el script):
 - G-Diffuser `port/` (MIT): rama `g-diffuser` de su fork de la decomp (55 commits sobre la decomp) para ver qué
   tocaron del juego para little-endian.
 - dkr-naomi / Bruceleeto `dreamcast/` (CC0): renderer, `audio_hle.c`, `frame_interp.c`.
+
+## ELAN (rama `elan`, imagen aparte `FZeroXElan`; `main` y la imagen del menú no se tocan)
+
+El ELAN es el chip de transformación e iluminación de la NAOMI 2 (en la placa: `0xa8800000` = `0xe1ad0000`). Formato
+de las órdenes, según la emulación de Flycast (`core/hw/pvr/elan.cpp`, `elan_struct.h`):
+- Registros en `0x08800000` (P2 `0xA8800000`): `+0` id, `+4` revisión, `+0xC` órdenes en cola, `+0x74` estado (bit 1
+  orden acabada).
+- Puerto de órdenes en `0x09000000`: paquetes de 32 bytes que se ejecutan al escribir la octava palabra. Bit 27 de la
+  PCW = orden del ELAN (`n2Command` en los bits 8-11); sin él, el paquete pasa a la PVR tal cual y en orden.
+- RAM del ELAN (32 MB) en `0x0A000000`: las listas largas van ahí y se lanzan con `Link` (`0x08000F00`, desplazamiento,
+  `0x09000000`, tamaño). Una lista puede mezclar órdenes del ELAN y paquetes normales de la PVR.
+- `ProjMatrix` (`0x08000300`: fx, tx, fy, ty), `InstanceMatrix` (`0x08000400`, 160 bytes: luz 3x3, transformación 4x3,
+  near, far, 1/near), `GMP` (material), luces, y `ICHList` (`0x08000700` + control de objeto: ISP/TSP/TCW como una
+  cabecera de la PVR, tipo de vértice y número de vértices; vértices en espacio de objeto, tiras con bit de fin en el
+  bit 31 de la cabecera de cada vértice). Tipos: V, VU, VNU, VR (color por vértice, 24 bytes), VUR (32 bytes), VUB.
+  **Sin color offset por vértice**: el offset solo sale de luces/GMP, así que los estados que lo usan por vértice
+  seguirán por el camino actual.
+- **Ojo:** relleno con ceros dentro de una lista = un "fin de lista" para la PVR.
+
+Flycast: la BIOS de NAOMI 2 no arranca las imágenes de dc2naomi, así que se prueba en modo NAOMI con el ELAN puesto a
+mano (`FC_ELAN=1`, parche `dc2naomi/tools/flycast/flycast-elan-on-naomi.patch` y el trozo de `emulator.cpp` que da los 32 MB
+de RAM del ELAN; `FC_ELAN_LOG=1` traza las órdenes). Flycast emula el ELAN a alto nivel (pasa las matrices a la GPU):
+sirve para el formato, no para el resultado exacto.
+
+**Paso 1 (hecho en Flycast):** `-DFZX_ELAN_TEST` manda al final de la lista opaca un triángulo de colores por el ELAN
+(proyección, matriz identidad, ICH VR de 3 vértices, `Link`). Flycast lo procesa sin errores. `gPortElanState` guarda
+id, revisión, cola y estado antes y después. **Falta verlo en la placa**: imagen `fzerox/FZeroXElan.bin.gz` (con
+contador), arrancar con `dcl.py` y mirar si sale un triángulo rojo/verde/azul en el centro.
+Después: la lista de cada cuadro en la RAM del ELAN; los modelos 3D (naves) como ICH con su matriz, empezando por los
+estados sin offset por vértice.
