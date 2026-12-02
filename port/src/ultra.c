@@ -653,6 +653,9 @@ u32 osAiGetLength(void) {
 }
 
 s32 osAiSetNextBuffer(void* buf, u32 size) {
+#ifdef FZX_NOAUDIO
+    memset(buf, 0, size);   /* prueba sin sonido: la tarea no rellena el búfer, se manda silencio */
+#endif
     plat_audio_push(buf, size / 4);
     return 0;
 }
@@ -684,7 +687,9 @@ void osSpTaskStartGo(OSTask* t) {
         unsigned long long t0 = plat_time_ns();
 
         gPortAudioTasks++;
-        fzx_audio_task(t);
+#ifndef FZX_NOAUDIO
+        fzx_audio_task(t);   /* -DFZX_NOAUDIO: sin síntesis, para medir lo que cuesta el sonido */
+#endif
         gPortAudioUs += (u32) ((plat_time_ns() - t0) / 1000);
         post_event(OS_EVENT_SP);
     }

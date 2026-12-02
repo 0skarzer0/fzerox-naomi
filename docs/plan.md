@@ -240,8 +240,13 @@ Sigue pendiente:
   100 ms (`ARESERVE`), cola de avisos de sonido de 8 (el hilo de sonido descarta un aviso por vuelta a propósito) y
   dar el cambio de búfer del VI por hecho al momento (más imágenes en Select Machine, 15 -> 19, pero peor sonido). El
   hilo del stream no se retrasa (hueco máximo medido < 30 ms fuera del arranque). La salida de verdad es que el cuadro
-  quepa: dibujar menos tiempo por cuadro (el ELAN) o partir la tarea de gráficos para hacer el sonido en medio, como
-  el RSP.
+  quepa: dibujar menos tiempo por cuadro (el ELAN, descartado: ver rama `elan`) o partir la tarea de gráficos para
+  hacer el sonido en medio, como el RSP.
+- **Lo que cuesta el sonido (placa, 2026-12-02):** con `-DFZX_NOAUDIO` (sin síntesis, se manda silencio; imagen
+  `fzerox/fzerox_sinsonido.bin.gz`) Select Course 28-29 (27 con sonido), Select Machine 15 (15-19 con sonido, varía
+  entre partidas), ajustes 60, cuenta atrás 32 (33), carrera sola 60, con 2 delante 60 (52-60), con 27 delante 34-37
+  (34). El sonido apenas pesa: una música pregrabada no daría cuadros, solo quitaría el petardeo (no dependería del
+  cuadro). El cuello de botella es el dibujo.
 - Herramientas de Flycast para esto: `FZX_AUTOPAD_HOLD=n` (+ `FZX_AUTOPAD_EXTRA`) deja el piloto quieto en un modo;
   trazas con `-DFZX_TRACE_FRAME=n` o `-DFZX_TRACE_MODE/AT` (ahora con `SETTILE`, `TEXTURE` y `SETTIMG`). Ojo: el
   lanzador de Flycast usa la variable `EXTRA` (no pasarla al entorno), y el tiempo de una partida cambia entre
