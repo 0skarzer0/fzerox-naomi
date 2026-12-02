@@ -265,8 +265,12 @@ Sigue pendiente:
 - **Todo desbloqueado** en la NAOMI (`gSettingEverythingUnlocked` a `true` en `common.c` y después de leer la partida
   en `save.c`), y las 30 naves en Select Machine.
 - **Puntitos en las filas vacías de Select Machine (f88ef1a, placa):** un cuadrito de 3x3 (`G_CYC_FILL`) en cada casilla
-  que no se dibuja, para que se note que hay más naves abajo. Idea para más adelante: poner ahí la carita pequeña del
-  piloto (la del puesto 4-6 en carrera y la de resultados) en vez del punto.
+  que no se dibuja, para que se note que hay más naves abajo. **Probado y descartado (placa, 2026-12-02):** la carita
+  pequeña del piloto (`sSmallPortraitCacheTexInfos`, 40x40 a escala 0,6, cargadas en `MachineSelect_Init`) en vez
+  del punto. Se veía bien, pero la primera fila bajaba a 32-40 y luego a 40, y la música se ralentizaba. En Flycast
+  costaban 2,4 ms por cuadro: el hash de 24 texturas distintas (~75 KB) y una cabecera de PVR por carita. Saltarse el
+  hash para un tramo de memoria fijo que marca el juego (`gFzxStaticTexLo/Hi`, tomado al empezar cada tarea) lo bajó a
+  1,35 ms, pero no bastó en placa. Si se retoma: juntar las caritas en una sola textura (una cabecera).
 - **Sombra de las naves (placa, 2026-12-02):** salía encima de la nave. `D_303A758` la pinta translúcida y sin
   profundidad: en la N64 vale porque va antes que las naves, pero la PVR dibuja la lista translúcida después de la
   opaca. En la NAOMI se usa siempre lo que el juego hace en la secuencia final (`G_ZBUFFER` + `G_RM_ZB_XLU_DECAL`, en
