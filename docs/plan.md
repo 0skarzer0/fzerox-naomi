@@ -414,5 +414,17 @@ sirve para el formato, no para el resultado exacto.
 (proyección, matriz identidad, ICH VR de 3 vértices, `Link`). Flycast lo procesa sin errores. `gPortElanState` guarda
 id, revisión, cola y estado antes y después. **Falta verlo en la placa**: imagen `fzerox/FZeroXElan.bin.gz` (con
 contador), arrancar con `dcl.py` y mirar si sale un triángulo rojo/verde/azul en el centro.
+
+**En placa (2026-12-02): el ELAN no contesta** con las imágenes de dc2naomi. `gPortElanState` (variante de diagnóstico,
+24 palabras): el id se lee `0x00800000`, y los demás registros dan su propia dirección (`0x00800010`, `0x00800030`)
+o `0x40000000`. Es lo que queda en el bus multiplexado cuando ningún chip responde. La RAM del ELAN tampoco guarda lo
+escrito, aunque el PVR (`0xA05F8000` = `17fd11db`) sí va. Bus del SH4 tal como lo deja la BIOS (nadie lo toca: ni el
+loader, ni el residente, ni KallistiOS): BCR1 `a3020008`, BCR2 `0001`, WCR1 `01110111`, WCR2 `018060d8`,
+WCR3 `07777777`, MCR `80121214`. Conclusión: con un juego de NAOMI 1 (cabecera `NAOMI`), la BIOS de la NAOMI 2 deja
+el ELAN apagado. Con la cabecera `Naomi2` en el loader (la de los juegos de NAOMI 2), la imagen no llega a contestar
+a las lecturas, ni siquiera la variante que solo lee (`-DFZX_ELAN_PROBE`). Falta ver en pantalla qué pasa ahí (si la
+BIOS da un error o se cuelga). Sin pantalla no se puede seguir: hay que averiguar qué más pide la BIOS a un juego de
+NAOMI 2 (campos de la cabecera) o qué registro enciende el ELAN.
+
 Después: la lista de cada cuadro en la RAM del ELAN; los modelos 3D (naves) como ICH con su matriz, empezando por los
 estados sin offset por vértice.

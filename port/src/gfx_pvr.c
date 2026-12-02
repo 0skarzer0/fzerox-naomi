@@ -567,7 +567,7 @@ static unsigned sFogColor;
 #define ELAN_REG(o) (*(volatile uint32_t *) (0xA8800000 + (o)))
 #define ELAN_CMD ((volatile uint32_t *) 0xA9000000)
 #define ELAN_RAM ((volatile uint32_t *) 0xAA000000)
-unsigned gPortElanState[8];   /* depuración: id, revisión, cola, estado antes/después */
+unsigned gPortElanState[24];  /* depuración: id, revisión, cola, estado antes/después; 8..: bus del SH4 y más */
 
 static void elan_put(volatile uint32_t **pp, uint32_t v) {
     *(*pp)++ = v;
@@ -597,6 +597,27 @@ static void elan_test(void) {
     gPortElanState[1] = ELAN_REG(4);
     gPortElanState[2] = ELAN_REG(0xC);
     gPortElanState[3] = ELAN_REG(0x74);
+    /* diagnóstico en placa: cómo está el bus del área 2 y qué se lee de ella */
+    gPortElanState[8] = *(volatile uint32_t *) 0xFF800000;    /* BCR1 */
+    gPortElanState[9] = *(volatile uint16_t *) 0xFF800004;    /* BCR2 */
+    gPortElanState[10] = *(volatile uint32_t *) 0xFF800008;   /* WCR1 */
+    gPortElanState[11] = *(volatile uint32_t *) 0xFF80000C;   /* WCR2 */
+    gPortElanState[12] = *(volatile uint32_t *) 0xFF800010;   /* WCR3 */
+    gPortElanState[13] = *(volatile uint32_t *) 0xFF800014;   /* MCR */
+    gPortElanState[14] = *(volatile uint16_t *) 0xA8800000;
+    gPortElanState[15] = *(volatile uint16_t *) 0xA8800002;
+    gPortElanState[16] = ELAN_REG(0x10);
+    gPortElanState[17] = ELAN_REG(0x14);
+    gPortElanState[18] = ELAN_REG(0x1C);
+    gPortElanState[19] = ELAN_REG(0x30);
+    gPortElanState[20] = ELAN_RAM[1024];
+    ELAN_RAM[1025] = 0x12345678;
+    gPortElanState[21] = ELAN_RAM[1025];
+    gPortElanState[22] = *(volatile uint32_t *) 0xA05F8000;   /* id del PVR (referencia) */
+    gPortElanState[23]++;
+#ifdef FZX_ELAN_PROBE
+    return;   /* solo lecturas */
+#endif
     if (gPortElanState[0] != 0xe1ad0000) {
         return;   /* sin ELAN (Dreamcast, NAOMI 1) */
     }
