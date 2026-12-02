@@ -378,10 +378,24 @@ index 1dcd568..2b901d0 100644
                      } else {
                          bzero(load->texture, texInfo->height * texInfo->width * 2);
 diff --git a/src/game/racer.c b/src/game/racer.c
-index d84121e..78fb06b 100644
+index d84121e..d299870 100644
 --- a/src/game/racer.c
 +++ b/src/game/racer.c
-@@ -6966,6 +6966,12 @@ Gfx* func_8009CBE8(Gfx* gfx, s32 arg1, s32 red, s32 green, s32 blue) {
+@@ -5740,7 +5740,13 @@ Gfx* Racer_Draw(Gfx* gfx, s32 playerIndex) {
+     }
+     if (gRaceIntroTimer < 280) {
+         gSPDisplayList(gfx++, D_303A758);
++#ifdef NAOMI_HOST
++        /* la sombra, siempre con profundidad (decal, como en la secuencia final): en la N64 sin Z vale porque las naves
++         * se pintan después, pero en la PVR lo translúcido va tras lo opaco y la sombra salía encima de la nave */
++        if (true) {
++#else
+         if (gGameMode == GAMEMODE_GP_END_CS) {
++#endif
+             gSPSetGeometryMode(gfx++, G_ZBUFFER);
+             gDPSetRenderMode(gfx++, G_RM_ZB_XLU_DECAL, G_RM_ZB_XLU_DECAL2);
+         }
+@@ -6966,6 +6972,12 @@ Gfx* func_8009CBE8(Gfx* gfx, s32 arg1, s32 red, s32 green, s32 blue) {
      return gfx;
  }
  
@@ -394,7 +408,7 @@ index d84121e..78fb06b 100644
  Gfx* func_8009CCBC(Gfx* gfx, s32 character, s32 machinePalette) {
      Machine* machine = &gMachines[character];
      s32 color;
-@@ -6984,7 +6990,11 @@ Gfx* func_8009CCBC(Gfx* gfx, s32 character, s32 machinePalette) {
+@@ -6984,7 +6996,11 @@ Gfx* func_8009CCBC(Gfx* gfx, s32 character, s32 machinePalette) {
  #if BUILD_REVISION >= REVISION_C
      }
  #endif

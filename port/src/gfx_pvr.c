@@ -420,7 +420,9 @@ void gb_triangle(const GbVert *a, const GbVert *b, const GbVert *c) {
     Queue *q = &sQ[sCurList];
     const GbVert *v[3] = { a, b, c };
     pvr_vertex_t *pv;
-    float zs = sState.decal ? 1.0005f : 1.0f;
+    /* los decal, un poco hacia la cámara para que no peleen con lo que tienen debajo; los translúcidos (las
+       sombras de las naves, que son un cuadrado plano sobre una carretera que se curva) necesitan más */
+    float zs = sState.decal ? (sCurList ? 1.004f : 1.0005f) : 1.0f;
     int bg = sState.background;
     int i;
 

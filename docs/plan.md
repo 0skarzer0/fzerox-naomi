@@ -264,6 +264,16 @@ Sigue pendiente:
     modelo completo (`gFzxMachineLod`, en `game/racer.c`). Primera fila 52-58 (casi siempre 56), las demás 60.
 - **Todo desbloqueado** en la NAOMI (`gSettingEverythingUnlocked` a `true` en `common.c` y después de leer la partida
   en `save.c`), y las 30 naves en Select Machine.
+- **Puntitos en las filas vacías de Select Machine (f88ef1a, placa):** un cuadrito de 3x3 (`G_CYC_FILL`) en cada casilla
+  que no se dibuja, para que se note que hay más naves abajo. Idea para más adelante: poner ahí la carita pequeña del
+  piloto (la del puesto 4-6 en carrera y la de resultados) en vez del punto.
+- **Sombra de las naves (placa, 2026-12-02):** salía encima de la nave. `D_303A758` la pinta translúcida y sin
+  profundidad: en la N64 vale porque va antes que las naves, pero la PVR dibuja la lista translúcida después de la
+  opaca. En la NAOMI se usa siempre lo que el juego hace en la secuencia final (`G_ZBUFFER` + `G_RM_ZB_XLU_DECAL`, en
+  `game/racer.c`). Parpadeaba contra la carretera (un cuadrado plano sobre una superficie curva): los decal de la lista
+  translúcida se acercan a la cámara ×1,004 en `gfx_pvr.c` (los opacos siguen en ×1,0005). Probado en placa.
+- **Versión 1.0 (2026-12-02):** release del menú de la .251 con todo lo anterior (copia de la anterior en
+  `/boot/fzx-pruebas/dc-fzerox_dc2naomict.prev3.bin.gz`).
 - Idea no hecha para ver las 30 naves sin coste: dibujarlas una vez en una textura (render to texture) y pegarla como
   imagen; se rehace al mover el cursor.
 - Herramientas de Flycast para esto: `FZX_AUTOPAD_HOLD=n` (+ `FZX_AUTOPAD_EXTRA`) deja el piloto quieto en un modo;
