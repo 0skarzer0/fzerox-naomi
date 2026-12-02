@@ -253,6 +253,19 @@ Sigue pendiente:
   vértices en las 6 (~3.500 triángulos), y a esa escala un píxel son cientos de unidades. En el parche (bajo
   `NAOMI_HOST`) el umbral es 1.000.000 (~1000 unidades): se ve igual y la pantalla va a 60 fijos (con 100.000 daba
   38-43). Release del menú de la .251 actualizada.
+- **Select Machine a 56-60 (placa, 2026-12-02):** lo que la frena son las 30 naves (solo la elegida: 60). Probado y
+  medido:
+  - Modelos simples (`D_800CDDB0[personaje * 6 + n]`, 5 niveles). Los niveles 2-5 toman los vértices del segmento 7
+    (`machine_global_gfx`), que el juego solo carga en carrera; en Select Machine ese segmento es otra cosa y salía
+    basura (sin naves ni cabecera, 12 cuadros). Arreglo: `func_8008D97C()` en `MachineSelect_Init` (las listas de las
+    30 naves con sus 5 niveles) y `gSPSegment(7, ROM de machine_global_gfx)` mientras se dibujan, porque en el port
+    la ROM ya está en memoria. Nivel 3: 20 cuadros; nivel 5: 28-33.
+  - Lo que se queda (todo bajo `NAOMI_HOST`): solo se dibuja la fila de la nave elegida (de cada jugador), con el
+    modelo completo (`gFzxMachineLod`, en `game/racer.c`). Primera fila 52-58 (casi siempre 56), las demás 60.
+- **Todo desbloqueado** en la NAOMI (`gSettingEverythingUnlocked` a `true` en `common.c` y después de leer la partida
+  en `save.c`), y las 30 naves en Select Machine.
+- Idea no hecha para ver las 30 naves sin coste: dibujarlas una vez en una textura (render to texture) y pegarla como
+  imagen; se rehace al mover el cursor.
 - Herramientas de Flycast para esto: `FZX_AUTOPAD_HOLD=n` (+ `FZX_AUTOPAD_EXTRA`) deja el piloto quieto en un modo;
   trazas con `-DFZX_TRACE_FRAME=n` o `-DFZX_TRACE_MODE/AT` (ahora con `SETTILE`, `TEXTURE` y `SETTIMG`). Ojo: el
   lanzador de Flycast usa la variable `EXTRA` (no pasarla al entorno), y el tiempo de una partida cambia entre

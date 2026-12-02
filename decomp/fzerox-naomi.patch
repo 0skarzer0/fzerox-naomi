@@ -294,6 +294,22 @@ index 3ac3ebd..2f245de 100644
          }
      }
  }
+diff --git a/src/game/common.c b/src/game/common.c
+index 2613808..67b6917 100644
+--- a/src/game/common.c
++++ b/src/game/common.c
+@@ -32,7 +32,11 @@ s32 gLastCourseSelectCourseIndex = 0;
+ s32 gLastRecordsCourseIndex = 0;
+ s8 gUnlockableLevel = 0;
+ s8 D_800CD3C4 = 0;
++#ifdef NAOMI_HOST
++s8 gSettingEverythingUnlocked = true; /* en la NAOMI, todo desbloqueado (también sin partida guardada) */
++#else
+ s8 gSettingEverythingUnlocked = false;
++#endif
+ s32 gCurrentGhostType = GHOST_PLAYER;
+ #ifdef EXPANSION_KIT
+ bool D_8076CCA0 = false;
 diff --git a/src/game/course.c b/src/game/course.c
 index 1f6e5ec..9fdefb4 100644
 --- a/src/game/course.c
@@ -361,6 +377,35 @@ index 1dcd568..2b901d0 100644
                          mio0Decode(header, load->texture);
                      } else {
                          bzero(load->texture, texInfo->height * texInfo->width * 2);
+diff --git a/src/game/racer.c b/src/game/racer.c
+index d84121e..78fb06b 100644
+--- a/src/game/racer.c
++++ b/src/game/racer.c
+@@ -6966,6 +6966,12 @@ Gfx* func_8009CBE8(Gfx* gfx, s32 arg1, s32 red, s32 green, s32 blue) {
+     return gfx;
+ }
+ 
++#ifdef NAOMI_HOST
++/* nivel de detalle (0 = el más detallado, 4 = el más simple) para func_8009CCBC: Select Machine dibuja las 30 naves
++ * pequeñas con uno más simple y solo la elegida con el completo */
++s32 gFzxMachineLod = 0;
++#endif
++
+ Gfx* func_8009CCBC(Gfx* gfx, s32 character, s32 machinePalette) {
+     Machine* machine = &gMachines[character];
+     s32 color;
+@@ -6984,7 +6990,11 @@ Gfx* func_8009CCBC(Gfx* gfx, s32 character, s32 machinePalette) {
+ #if BUILD_REVISION >= REVISION_C
+     }
+ #endif
++#ifdef NAOMI_HOST
++    gSPDisplayList(gfx++, D_800CDDB0[character * 6 + gFzxMachineLod]);
++#else
+     gSPDisplayList(gfx++, D_800CDDB0[character * 6]);
++#endif
+     return gfx;
+ }
+ 
 diff --git a/src/overlays/ead_demo/ead_demo_engine.c b/src/overlays/ead_demo/ead_demo_engine.c
 index d05860c..04d6f16 100644
 --- a/src/overlays/ead_demo/ead_demo_engine.c
@@ -451,6 +496,111 @@ index d05860c..04d6f16 100644
  }
  
  void EADDemo_AffineMatrixMultiply(MtxF* dest, MtxF* mtxFA, MtxF* mtxFB) {
+diff --git a/src/overlays/ovl_i2/save.c b/src/overlays/ovl_i2/save.c
+index 7146ac6..323f21f 100644
+--- a/src/overlays/ovl_i2/save.c
++++ b/src/overlays/ovl_i2/save.c
+@@ -1477,6 +1477,9 @@ void Save_LoadSaveSettings(ProfileSave* profileSaves, bool arg1) {
+     } else {
+         gSettingEverythingUnlocked = false;
+     }
++#ifdef NAOMI_HOST
++    gSettingEverythingUnlocked = true;   /* en la NAOMI, todo desbloqueado desde el principio */
++#endif
+ 
+     for (i = JACK_CUP; i <= JOKER_CUP; i++) {
+         gCupNumDifficultiesCleared[i] = saveSettings->cupDifficultiesCleared[i];
+diff --git a/src/overlays/ovl_i4/machine.c b/src/overlays/ovl_i4/machine.c
+index a99ef3e..12a113d 100644
+--- a/src/overlays/ovl_i4/machine.c
++++ b/src/overlays/ovl_i4/machine.c
+@@ -543,6 +543,15 @@ void MachineSelect_Init(void) {
+     D_800CE748 = D_800CE74C = D_800CE750 = 0.1f;
+     Camera_Init();
+     func_8008969C();
++#ifdef NAOMI_HOST
++    {
++        /* las listas de las 30 naves con sus 5 niveles de detalle (como el editor de naves): Select Machine dibuja las
++         * no elegidas con uno más simple (gFzxMachineLod) */
++        extern void func_8008D97C(void);
++
++        func_8008D97C();
++    }
++#endif
+     gMachineSelectState = MACHINE_SELECT_ACTIVE;
+ 
+     for (i = 0; i < 4; i++) {
+@@ -556,6 +565,9 @@ void MachineSelect_Init(void) {
+     if (sMachinesUnlocked > 30) {
+         sMachinesUnlocked = 30;
+     }
++#ifdef NAOMI_HOST
++    sMachinesUnlocked = 30;   /* en la NAOMI, las 30 naves disponibles desde el principio */
++#endif
+     Object_Init(OBJECT_FRAMEBUFFER, 0, 0, 1);
+     Object_Init(OBJECT_MACHINE_SELECT_BACKGROUND, 0, 0, 4);
+     Object_Init(OBJECT_MACHINE_SELECT_HEADER, 80, 13, 4);
+@@ -1367,6 +1379,11 @@ Gfx* MachineSelect_MachineDraw(Gfx* gfx, Object* machineObj) {
+     Lights_SetSource(&gGfxPool->unk_21A88[0], 0, 0, 0, 255, 255, 255, 100, 50, 69);
+     Lights_SetSource(&gGfxPool->unk_21A88[1], 0, 0, 0, 100, 70, 70, 100, 50, 69);
+ 
++#ifdef NAOMI_HOST
++    /* los modelos simples (niveles 2-5) toman los vértices del segmento 7 (machine_global_gfx), que el juego solo carga
++     * en carrera; aquí la ROM ya está en memoria, así que se apunta ahí mientras se dibujan las naves */
++    gSPSegment(gfx++, 7, K0_TO_PHYS(SEGMENT_ROM_START(machine_global_gfx)));
++#endif
+     for (i = 0; i < 30; i++) {
+         gDPPipeSync(gfx++);
+         var_t0 = false;
+@@ -1386,6 +1403,22 @@ Gfx* MachineSelect_MachineDraw(Gfx* gfx, Object* machineObj) {
+                 break;
+             }
+         }
++#ifdef NAOMI_HOST
++        {
++            /* solo la fila de la nave elegida (de cada jugador): con las 30, Select Machine no pasa de ~30 cuadros */
++            bool sameRow = false;
++            s32 k;
++
++            for (k = 0; k < gNumPlayers; k++) {
++                if (i / 6 == sMachineSelectIndex[k] / 6) {
++                    sameRow = true;
++                }
++            }
++            if (!sameRow) {
++                continue;
++            }
++        }
++#endif
+ 
+         if (!var_t0) {
+             gSPMatrix(gfx++, &D_1000000.unk_20308[1], G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+@@ -1395,8 +1428,25 @@ Gfx* MachineSelect_MachineDraw(Gfx* gfx, Object* machineObj) {
+ #ifdef EXPANSION_KIT
+         gDPSetRenderMode(gfx++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
+ #endif
++#ifdef NAOMI_HOST
++        {
++            extern s32 gFzxMachineLod;
++
++            gFzxMachineLod = 0;   /* la fila elegida, con el modelo completo (las demás filas no se dibujan) */
++            gfx = func_8009CCBC(gfx, Character_GetCharacterFromSlot(i), 0);
++            gFzxMachineLod = 0;
++        }
++#else
+         gfx = func_8009CCBC(gfx, Character_GetCharacterFromSlot(i), 0);
++#endif
++    }
++#ifdef NAOMI_HOST
++    {
++        extern uintptr_t gSegments[];
++
++        gSPSegment(gfx++, 7, gSegments[7]);
+     }
++#endif
+     return gfx;
+ }
+ 
 diff --git a/src/sys/math.c b/src/sys/math.c
 index ad626fc..9363894 100644
 --- a/src/sys/math.c
