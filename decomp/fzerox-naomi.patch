@@ -511,7 +511,7 @@ index 7146ac6..323f21f 100644
      for (i = JACK_CUP; i <= JOKER_CUP; i++) {
          gCupNumDifficultiesCleared[i] = saveSettings->cupDifficultiesCleared[i];
 diff --git a/src/overlays/ovl_i4/machine.c b/src/overlays/ovl_i4/machine.c
-index a99ef3e..12a113d 100644
+index a99ef3e..69eb574 100644
 --- a/src/overlays/ovl_i4/machine.c
 +++ b/src/overlays/ovl_i4/machine.c
 @@ -543,6 +543,15 @@ void MachineSelect_Init(void) {
@@ -575,7 +575,7 @@ index a99ef3e..12a113d 100644
  
          if (!var_t0) {
              gSPMatrix(gfx++, &D_1000000.unk_20308[1], G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
-@@ -1395,8 +1428,25 @@ Gfx* MachineSelect_MachineDraw(Gfx* gfx, Object* machineObj) {
+@@ -1395,8 +1428,47 @@ Gfx* MachineSelect_MachineDraw(Gfx* gfx, Object* machineObj) {
  #ifdef EXPANSION_KIT
          gDPSetRenderMode(gfx++, G_RM_PASS, G_RM_AA_ZB_OPA_SURF2);
  #endif
@@ -590,13 +590,35 @@ index a99ef3e..12a113d 100644
 +#else
          gfx = func_8009CCBC(gfx, Character_GetCharacterFromSlot(i), 0);
 +#endif
-+    }
+     }
 +#ifdef NAOMI_HOST
 +    {
 +        extern uintptr_t gSegments[];
++        s32 k;
 +
 +        gSPSegment(gfx++, 7, gSegments[7]);
-     }
++        /* un puntito en cada casilla de las filas que no se dibujan: que se vea que ahí hay naves */
++        gDPPipeSync(gfx++);
++        gDPSetCycleType(gfx++, G_CYC_FILL);
++        gDPSetRenderMode(gfx++, G_RM_NOOP, G_RM_NOOP2);
++        gDPSetFillColor(gfx++, (GPACK_RGBA5551(130, 150, 210, 1) << 16) | GPACK_RGBA5551(130, 150, 210, 1));
++        for (i = 0; i < 30; i++) {
++            bool sameRow = false;
++            s32 x = (i % 6) * 0x28 + 0x39;
++            s32 y = (i / 6) * 0x22 + 0x39;
++
++            for (k = 0; k < gNumPlayers; k++) {
++                if (i / 6 == sMachineSelectIndex[k] / 6) {
++                    sameRow = true;
++                }
++            }
++            if (!sameRow) {
++                gDPFillRectangle(gfx++, x - 1, y - 1, x + 1, y + 1);
++            }
++        }
++        gDPPipeSync(gfx++);
++        gDPSetCycleType(gfx++, G_CYC_1CYCLE);
++    }
 +#endif
      return gfx;
  }
