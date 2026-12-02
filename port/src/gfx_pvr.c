@@ -9,6 +9,9 @@
 #include <string.h>
 #include "gfx_backend.h"
 #include "plat.h"
+#ifdef FZX_ELAN_ALL
+#include "pvr_internal.h"   /* pvr_state: cerrar la lista sin que KallistiOS mande su fin de lista directo */
+#endif
 
 /* ------------------------------------------------------------------ colas de cada lista */
 
@@ -672,6 +675,9 @@ static void elan_test(void) {
     }
     /* sin relleno: 32 bytes a cero serían, para la PVR, un fin de lista */
     bytes = (uint32_t) ((uintptr_t) w - (uintptr_t) start);
+    /* IFCTL bit 1 = el canal 2 para el ELAN (NaomiDIAG, docs/ADDRESS_MAP.md y src/pvr2.c); bit 0 (difusión) a 0 */
+    ELAN_REG(0x10) = (ELAN_REG(0x10) | 2u) & ~1u;
+    gPortElanState[26] = ELAN_REG(0x10);
     ELAN_REG(0x74) = 0xFF;                   /* borrar el estado (se limpia escribiendo los bits) */
     gPortElanState[24] = ELAN_REG(0x74);
     /* Link: ejecutar la lista de la RAM del ELAN */
@@ -719,6 +725,32 @@ static void elan_test(void) {
 }
 #endif
 
+#ifdef FZX_ELAN_ALL
+/* Prueba: toda la lista opaca, tal cual, por el puerto de órdenes del ELAN (paquetes sin el bit naomi2, que el ELAN
+ * pasa a la PVR), con su fin de lista. Si el juego se sigue viendo, el ELAN sí entrega a la PVR. */
+static void elan_send(const uint32_t *u) {
+    int t, j;
+
+    for (t = 0; t < 100000 && ELAN_REG(0xC) >= 2; t++)
+        ;
+    for (j = 0; j < 8; j++)
+        ELAN_CMD[j] = u[j];
+}
+
+static void elan_all(const Queue *q) {
+    static const uint32_t eol[8];
+    int i;
+
+    ELAN_REG(0x10) = (ELAN_REG(0x10) | 2u) & ~1u;
+    for (i = 0; i < q->n; i++)
+        elan_send(q->u[i].w);
+    elan_send(eol);
+    for (i = 0; i < 100000 && ELAN_REG(0xC) != 0; i++)
+        ;
+    gPortElanState[27]++;
+}
+#endif
+
 void gb_fog_color(unsigned rgba) {
     sFogColor = rgba;
 }
@@ -741,10 +773,19 @@ void gb_frame_end(void) {
     pvr_scene_begin();
     for (l = 0; l < 2; l++) {
         pvr_list_begin(l ? PVR_LIST_TR_POLY : PVR_LIST_OP_POLY);
-#ifdef FZX_ELAN_TEST
+#if defined(FZX_ELAN_TEST) && !defined(FZX_ELAN_ALL)
         /* al principio de la lista: lo del ELAN llega con retraso y el fin de lista directo no puede adelantarlo */
         if (l == 0)
             elan_test();
+#endif
+#ifdef FZX_ELAN_ALL
+        if (l == 0 && sQ[0].n > 0) {
+            elan_all(&sQ[0]);
+            sq_unlock();
+            pvr_state.lists_closed |= BIT(PVR_LIST_OP_POLY);
+            pvr_state.list_reg_open = PVR_LIST_NONE;
+            continue;
+        }
 #endif
         /* en bloques (store queues directas al TA), no de 32 en 32 bytes */
         for (i = 0; i < sQ[l].n; i += 256) {

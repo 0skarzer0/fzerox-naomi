@@ -434,7 +434,17 @@ imagen**, ni el triángulo transformado (ICH VR por `Link`) ni un triángulo 2D 
 de órdenes. Tampoco al principio de la lista opaca, esperando a que el ELAN acabe antes de mandar lo demás por el
 camino directo. El registro `0x74` lee `0x3c` y no se borra al escribirlo (pasa a `0x3f`): no se comporta como en
 Flycast. `0x10` (IFCTL, que según Flycast elige la salida hacia la PVR) está a 0; sin documentación, probarlo sería a
-ciegas. **ELAN abandonado (2026-12-02)**; el código queda en esta rama (`-DFZX_ELAN_TEST`, `-DFZX_ELAN_PROBE`).
+ciegas.
+
+Después, con lo que se encontró en [NaomiDIAG](https://github.com/Guimli/NaomiDIAG) (`docs/ADDRESS_MAP.md`,
+`src/pvr2.c`), una BIOS de diagnóstico para NAOMI 2: IFCTL bit 1 = canal 2 para el ELAN, bit 2 = abre la segunda PVR
+(CLXB), bit 0 = difusión a las dos. Con IFCTL = 2 (se queda: se lee 2) tampoco sale ningún triángulo. Última prueba
+(`-DFZX_ELAN_ALL`, necesita `-I` a `kernel/arch/dreamcast/hardware/pvr` de KallistiOS por `pvr_state`): toda la lista
+opaca por el puerto del ELAN, tal cual y con su fin de lista. Resultado: pantalla negra, algo de música y cuelgue (el
+primer cuadro no acaba). O sea, la salida del ELAN no llega a la PVR que se ve, o el ELAN se atasca sin entregar.
+**ELAN abandonado (2026-12-02)**; el código queda en esta rama (`-DFZX_ELAN_TEST`, `-DFZX_ELAN_PROBE`,
+`-DFZX_ELAN_ALL`). Si algún día aparece cómo inicia el ELAN un juego de NAOMI 2 (orden de registros, el macro tiler
+`0x30`, las dos PVR), es por aquí.
 
 Lo que se habría hecho después: la lista de cada cuadro en la RAM del ELAN; los modelos 3D (naves) como ICH con su matriz, empezando por los
 estados sin offset por vértice.
