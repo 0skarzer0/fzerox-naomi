@@ -55,6 +55,7 @@ typedef struct {
 void gb_init(void);
 void gb_frame_begin(unsigned clear_argb);
 void gb_frame_end(void);
+void gb_scissor(float x0, float y0, float x1, float y1);   /* gDPSetScissor, en píxeles de la PVR */
 void gb_set_state(const GbState *st);
 void gb_triangle(const GbVert *a, const GbVert *b, const GbVert *c);
 void gb_fog_color(unsigned rgba);   /* color de niebla del cuadro (RGBA8888 de N64) */

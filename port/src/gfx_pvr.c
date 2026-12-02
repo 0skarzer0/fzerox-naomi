@@ -4,6 +4,7 @@
  * Se compila con las cabeceras de KallistiOS (ver gfx_backend.h).
  */
 #include <kos.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -416,7 +417,7 @@ static void push(Queue *q, const void *data) {
     }
 }
 
-void gb_triangle(const GbVert *a, const GbVert *b, const GbVert *c) {
+static void emit_triangle(const GbVert *a, const GbVert *b, const GbVert *c) {
     Queue *q = &sQ[sCurList];
     const GbVert *v[3] = { a, b, c };
     pvr_vertex_t *pv;
@@ -452,6 +453,99 @@ void gb_triangle(const GbVert *a, const GbVert *b, const GbVert *c) {
     sStats.tris++;
 }
 
+/* ------------------------------------------------------------------ tijera */
+
+/* gDPSetScissor: lo de fuera no se dibuja. Hace falta en la pantalla partida (2 y 4 jugadores): el RSP solo recorta
+ * contra el frustum con margen, y sin tijera cada vista se salía sobre las demás. La PVR solo recorta por bloques de
+ * 32x32, y las mitades caen a 240: se recorta en la CPU. Los triángulos enteros dentro (casi todos) o enteros fuera no
+ * cuestan nada; solo se parten los que cruzan un borde. */
+static float sScX0, sScY0, sScX1, sScY1;
+static int sScFull = 1;
+
+void gb_scissor(float x0, float y0, float x1, float y1) {
+    sScX0 = x0;
+    sScY0 = y0;
+    sScX1 = x1;
+    sScY1 = y1;
+    sScFull = x0 <= 0.0f && y0 <= 0.0f && x1 >= 640.0f && y1 >= 480.0f;
+}
+
+static unsigned lerp_argb(unsigned a, unsigned b, float t) {
+    unsigned r = 0;
+    int sh;
+
+    for (sh = 0; sh < 32; sh += 8) {
+        float ca = (float) ((a >> sh) & 0xFF), cb = (float) ((b >> sh) & 0xFF);
+        r |= ((unsigned) (ca + (cb - ca) * t + 0.5f) & 0xFF) << sh;
+    }
+    return r;
+}
+
+/* el punto del lado a-b a la fracción t (en pantalla): 1/w y color en lineal, u y v con perspectiva */
+static void clip_lerp(GbVert *o, const GbVert *a, const GbVert *b, float t) {
+    float z = a->z + (b->z - a->z) * t;
+    float iz = z != 0.0f ? 1.0f / z : 0.0f;
+
+    o->x = a->x + (b->x - a->x) * t;
+    o->y = a->y + (b->y - a->y) * t;
+    o->z = z;
+    o->u = (a->u * a->z + (b->u * b->z - a->u * a->z) * t) * iz;
+    o->v = (a->v * a->z + (b->v * b->z - a->v * a->z) * t) * iz;
+    o->argb = lerp_argb(a->argb, b->argb, t);
+    o->oargb = lerp_argb(a->oargb, b->oargb, t);
+}
+
+/* un borde: eje 0 = x, 1 = y; lado +1 = quedarse con >= lim, -1 = con <= lim */
+static int clip_edge(const GbVert *in, int n, GbVert *out, int axis, float lim, float side) {
+    int i, m = 0;
+
+    for (i = 0; i < n; i++) {
+        const GbVert *p = &in[i], *q = &in[(i + 1) % n];
+        float dp = ((axis ? p->y : p->x) - lim) * side, dq = ((axis ? q->y : q->x) - lim) * side;
+
+        if (dp >= 0.0f)
+            out[m++] = *p;
+        if ((dp >= 0.0f) != (dq >= 0.0f))
+            clip_lerp(&out[m++], p, q, dp / (dp - dq));
+    }
+    return m;
+}
+
+void gb_triangle(const GbVert *a, const GbVert *b, const GbVert *c) {
+    GbVert p0[8], p1[8];
+    float x0, x1, y0, y1;
+    int n, i;
+
+    if (sScFull) {
+        emit_triangle(a, b, c);
+        return;
+    }
+    x0 = fminf(a->x, fminf(b->x, c->x));
+    x1 = fmaxf(a->x, fmaxf(b->x, c->x));
+    y0 = fminf(a->y, fminf(b->y, c->y));
+    y1 = fmaxf(a->y, fmaxf(b->y, c->y));
+    if (x1 <= sScX0 || x0 >= sScX1 || y1 <= sScY0 || y0 >= sScY1)
+        return;   /* entero fuera */
+    if (x0 >= sScX0 && x1 <= sScX1 && y0 >= sScY0 && y1 <= sScY1) {
+        emit_triangle(a, b, c);   /* entero dentro */
+        return;
+    }
+    p0[0] = *a;
+    p0[1] = *b;
+    p0[2] = *c;
+    n = 3;
+    if (x0 < sScX0)
+        n = clip_edge(p0, n, p1, 0, sScX0, 1.0f), memcpy(p0, p1, n * sizeof(GbVert));
+    if (n >= 3 && x1 > sScX1)
+        n = clip_edge(p0, n, p1, 0, sScX1, -1.0f), memcpy(p0, p1, n * sizeof(GbVert));
+    if (n >= 3 && y0 < sScY0)
+        n = clip_edge(p0, n, p1, 1, sScY0, 1.0f), memcpy(p0, p1, n * sizeof(GbVert));
+    if (n >= 3 && y1 > sScY1)
+        n = clip_edge(p0, n, p1, 1, sScY1, -1.0f), memcpy(p0, p1, n * sizeof(GbVert));
+    for (i = 1; i + 1 < n; i++)
+        emit_triangle(&p0[0], &p0[i], &p0[i + 1]);
+}
+
 /* ------------------------------------------------------------------ cuadro */
 
 void gb_init(void) {
@@ -483,6 +577,7 @@ void gb_frame_begin(unsigned clear_argb) {
     sQ[0].hdr_valid = sQ[1].hdr_valid = 0;
     sStateValid = 0;
     sFrame++;
+    gb_scissor(0.0f, 0.0f, 640.0f, 480.0f);
 }
 
 unsigned gPortStage;
@@ -570,6 +665,7 @@ void gb_frame_end(void) {
     int l, i;
 
 #ifdef FZX_FPS
+    gb_scissor(0.0f, 0.0f, 640.0f, 480.0f);
     fps_draw();
 #endif
     unsigned t0 = NOW_US(), t1;

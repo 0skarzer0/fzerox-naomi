@@ -276,6 +276,18 @@ Sigue pendiente:
   opaca. En la NAOMI se usa siempre lo que el juego hace en la secuencia final (`G_ZBUFFER` + `G_RM_ZB_XLU_DECAL`, en
   `game/racer.c`). Parpadeaba contra la carretera (un cuadrado plano sobre una superficie curva): los decal de la lista
   translúcida se acercan a la cámara ×1,004 en `gfx_pvr.c` (los opacos siguen en ×1,0005). Probado en placa.
+- **Pantalla partida (2 y 4 jugadores, Flycast 2026-12-02; sin probar en placa):** en la demo a 2/4 cada vista se
+  salía sobre las demás y las de abajo no tenían carretera. Dos causas:
+  - Sin tijera: el RSP solo recorta contra el frustum con margen y la N64 deja el resto a `gDPSetScissor`. Ahora
+    `gb_scissor` (`gfx_pvr.c`) recorta en la CPU (la PVR solo por bloques de 32 y las mitades caen en 240): los
+    triángulos enteros dentro o fuera no cuestan nada, los que cruzan se parten (u/v con perspectiva). Solo con
+    `gNumPlayers > 1`: con uno, la tijera del juego dejaría un marco negro (12-308 x 8-232) que el port siempre ha
+    llenado. El contador de fps se dibuja sin tijera.
+  - El fondo translúcido de cada vista se toma por fondo (`background`, al fondo del todo) solo si va antes de lo 3D
+    (`sSeenZ`). El juego borra la profundidad una vez para todas las vistas, así que en la 2ª vista el fondo se
+    dibujaba como translúcido normal encima de la carretera. Ahora la primera vez en la tarea que sale una tijera menor
+    que la pantalla empieza otra escena; al volver a una ya vista (el marcador de cada jugador) no.
+  - Flycast: 2 jugadores a 60, 4 jugadores a 31-58. Imagen con contador: `fzerox/fzerox_multijugador.bin.gz`.
 - **Versión 1.0 (2026-12-02):** release del menú de la .251 con todo lo anterior (copia de la anterior en
   `/boot/fzx-pruebas/dc-fzerox_dc2naomict.prev3.bin.gz`).
 - Idea no hecha para ver las 30 naves sin coste: dibujarlas una vez en una textura (render to texture) y pegarla como

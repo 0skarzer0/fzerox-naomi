@@ -19,6 +19,7 @@ static void trace_(const char* fmt, ...);
 static s32 sTracing;
 #define trace(...) do { if (sTracing) trace_(__VA_ARGS__); } while (0)
 extern s32 gGameMode;
+extern s32 gNumPlayers;   /* la tijera solo se usa con pantalla partida */
 
 #define SCREEN_SCALE 2.0f   /* 320x240 de N64 -> 640x480 */
 #define MAX_VTX 64
@@ -719,6 +720,9 @@ static s32 sStateDirty = 1;
  * opaca: sin más, el fondo quedaría por encima de la carretera. Se marca como fondo (gfx_pvr.c lo manda al fondo
  * del todo con prueba de profundidad). */
 static s32 sSeenZ;
+static u32 sScissorW0, sScissorW1;   /* la última gDPSetScissor (se olvida en cada tarea) */
+static u32 sScissorSeen[8][2];       /* las vistas (tijeras) que ya salieron en esta tarea */
+static s32 sScissorSeenN;
 static GbState sState;
 
 
@@ -1428,8 +1432,39 @@ static void run_dl(Gfx* dl) {
         dl++;
         switch (op) {
             case G_NOOP: case G_SPNOOP: case G_RDPLOADSYNC: case G_RDPPIPESYNC: case G_RDPTILESYNC:
-            case G_RDPFULLSYNC: case G_SETKEYGB: case G_SETKEYR: case G_SETCONVERT: case G_SETSCISSOR:
+            case G_RDPFULLSYNC: case G_SETKEYGB: case G_SETKEYR: case G_SETCONVERT:
             case G_LOAD_UCODE: case G_CULLDL: case G_SPECIAL_1: case G_SPECIAL_2: case G_SPECIAL_3: case G_DMA_IO:
+                break;
+            case G_SETSCISSOR:
+                /* Solo con pantalla partida: con un jugador la tijera del juego deja un marco negro (12-308 x 8-232)
+                 * que el port siempre ha llenado, y así no cuesta nada */
+                if (gNumPlayers <= 1) {
+                    break;
+                }
+                /* esquinas en 10.2. La primera vez en la tarea que aparece una tijera menor que la pantalla es otra
+                 * vista de la pantalla partida: empieza otra escena (el juego borra la profundidad una sola vez para
+                 * todas). Al volver a una ya vista (el marcador de cada jugador, después) no. */
+                if (w0 != sScissorW0 || w1 != sScissorW1) {
+                    s32 k;
+
+                    sScissorW0 = w0;
+                    sScissorW1 = w1;
+                    for (k = 0; k < sScissorSeenN; k++) {
+                        if (sScissorSeen[k][0] == w0 && sScissorSeen[k][1] == w1) {
+                            break;
+                        }
+                    }
+                    if (k == sScissorSeenN && k < 8) {
+                        sScissorSeen[k][0] = w0;
+                        sScissorSeen[k][1] = w1;
+                        sScissorSeenN++;
+                        if ((w0 & 0xFFFFFF) != 0 || ((w1 >> 12) & 0xFFF) < 320 * 4 || (w1 & 0xFFF) < 240 * 4) {
+                            sSeenZ = 0;
+                        }
+                    }
+                }
+                gb_scissor(((w0 >> 12) & 0xFFF) / 4.0f * SCREEN_SCALE, (w0 & 0xFFF) / 4.0f * SCREEN_SCALE,
+                           ((w1 >> 12) & 0xFFF) / 4.0f * SCREEN_SCALE, (w1 & 0xFFF) / 4.0f * SCREEN_SCALE);
                 break;
             case G_VTX:
                 if (sSkipDraw) {
@@ -1808,6 +1843,8 @@ void fzx_gfx_task(OSTask* t) {
     /* (la TMEM se conserva entre tareas, como en la N64) */
     gb_frame_begin(0xFF000000);
     sSeenZ = 0;
+    sScissorW0 = sScissorW1 = 0;
+    sScissorSeenN = 0;
     sModeFrames = (gPortTraceMode != 0 && ((u32) gGameMode & 0xFF) == gPortTraceMode) ? sModeFrames + 1 : 0;
     sTracing = (gPortFrames == gPortTraceFrame) || sModeFrames == FZX_TRACE_AT;
 #ifdef FZX_TRACE_TEX1
