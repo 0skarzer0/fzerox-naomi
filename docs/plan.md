@@ -287,9 +287,9 @@ Sigue pendiente:
     (`sSeenZ`). El juego borra la profundidad una vez para todas las vistas, así que en la 2ª vista el fondo se
     dibujaba como translúcido normal encima de la carretera. Ahora la primera vez en la tarea que sale una tijera menor
     que la pantalla empieza otra escena; al volver a una ya vista (el marcador de cada jugador) no.
-  - Flycast: 2 jugadores a 60, 4 jugadores a 31-58. Imagen con contador: `fzerox/fzerox_multijugador.bin.gz`.
-- **Versión 1.0 (2026-12-02):** release del menú de la .251 con todo lo anterior (copia de la anterior en
-  `/boot/fzx-pruebas/dc-fzerox_dc2naomict.prev3.bin.gz`).
+  - Flycast: 2 jugadores a 60, 4 jugadores a 31-58.
+- **Versión 1.0 (2026-12-02):** release del menú de la .251 con todo lo anterior (las imágenes de prueba y las copias de las releases
+  anteriores se borraron el 2026-12-02).
 - Idea no hecha para ver las 30 naves sin coste: dibujarlas una vez en una textura (render to texture) y pegarla como
   imagen; se rehace al mover el cursor.
 - Herramientas de Flycast para esto: `FZX_AUTOPAD_HOLD=n` (+ `FZX_AUTOPAD_EXTRA`) deja el piloto quieto en un modo;
