@@ -276,7 +276,7 @@ Sigue pendiente:
   opaca. En la NAOMI se usa siempre lo que el juego hace en la secuencia final (`G_ZBUFFER` + `G_RM_ZB_XLU_DECAL`, en
   `game/racer.c`). Parpadeaba contra la carretera (un cuadrado plano sobre una superficie curva): los decal de la lista
   translúcida se acercan a la cámara ×1,004 en `gfx_pvr.c` (los opacos siguen en ×1,0005). Probado en placa.
-- **Pantalla partida (2 y 4 jugadores, Flycast 2026-12-02; sin probar en placa):** en la demo a 2/4 cada vista se
+- **Pantalla partida (2 y 4 jugadores, 2026-12-02; probado en placa, en la release del menú):** en la demo a 2/4 cada vista se
   salía sobre las demás y las de abajo no tenían carretera. Dos causas:
   - Sin tijera: el RSP solo recorta contra el frustum con margen y la N64 deja el resto a `gDPSetScissor`. Ahora
     `gb_scissor` (`gfx_pvr.c`) recorta en la CPU (la PVR solo por bloques de 32 y las mitades caen en 240): los
