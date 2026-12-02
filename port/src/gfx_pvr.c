@@ -567,7 +567,7 @@ static unsigned sFogColor;
 #define ELAN_REG(o) (*(volatile uint32_t *) (0xA8800000 + (o)))
 #define ELAN_CMD ((volatile uint32_t *) 0xA9000000)
 #define ELAN_RAM ((volatile uint32_t *) 0xAA000000)
-unsigned gPortElanState[24];  /* depuración: id, revisión, cola, estado antes/después; 8..: bus del SH4 y más */
+unsigned gPortElanState[28];  /* depuración: id, revisión, cola, estado antes/después; 8..: bus del SH4 y más */
 
 static void elan_put(volatile uint32_t **pp, uint32_t v) {
     *(*pp)++ = v;
@@ -672,6 +672,8 @@ static void elan_test(void) {
     }
     /* sin relleno: 32 bytes a cero serían, para la PVR, un fin de lista */
     bytes = (uint32_t) ((uintptr_t) w - (uintptr_t) start);
+    ELAN_REG(0x74) = 0xFF;                   /* borrar el estado (se limpia escribiendo los bits) */
+    gPortElanState[24] = ELAN_REG(0x74);
     /* Link: ejecutar la lista de la RAM del ELAN */
     ELAN_CMD[0] = 0x08000F00;
     ELAN_CMD[1] = 0;                         /* desplazamiento en la RAM del ELAN */
@@ -687,6 +689,33 @@ static void elan_test(void) {
     gPortElanState[5] = ELAN_REG(0x74);
     gPortElanState[6] = bytes;
     gPortElanState[7]++;
+    {
+        /* segunda prueba: un triángulo 2D amarillo (ya en pantalla, abajo a la izquierda) como paquetes normales de la
+         * PVR por el puerto del ELAN, que los pasa tal cual: ¿llega algo del ELAN a la PVR? */
+        pvr_vertex_t v;
+        const uint32_t *u;
+        int k, j;
+        static const float px[3] = { 60.0f, 200.0f, 60.0f }, py[3] = { 300.0f, 400.0f, 400.0f };
+
+        u = (const uint32_t *) &hdr;
+        for (j = 0; j < 8; j++)
+            ELAN_CMD[j] = u[j];
+        for (k = 0; k < 3; k++) {
+            v.flags = k == 2 ? PVR_CMD_VERTEX_EOL : PVR_CMD_VERTEX;
+            v.x = px[k];
+            v.y = py[k];
+            v.z = 10.0f;
+            v.u = v.v = 0.0f;
+            v.argb = 0xFFFFFF00;
+            v.oargb = 0;
+            u = (const uint32_t *) &v;
+            for (j = 0; j < 8; j++)
+                ELAN_CMD[j] = u[j];
+        }
+    }
+    for (i = 0; i < 200000; i++)             /* ~1-2 ms: ¿acaba la geometría o se agota? */
+        (void) ELAN_REG(0xC);
+    gPortElanState[25] = ELAN_REG(0x74);
 }
 #endif
 
@@ -712,16 +741,17 @@ void gb_frame_end(void) {
     pvr_scene_begin();
     for (l = 0; l < 2; l++) {
         pvr_list_begin(l ? PVR_LIST_TR_POLY : PVR_LIST_OP_POLY);
+#ifdef FZX_ELAN_TEST
+        /* al principio de la lista: lo del ELAN llega con retraso y el fin de lista directo no puede adelantarlo */
+        if (l == 0)
+            elan_test();
+#endif
         /* en bloques (store queues directas al TA), no de 32 en 32 bytes */
         for (i = 0; i < sQ[l].n; i += 256) {
             int k = sQ[l].n - i < 256 ? sQ[l].n - i : 256;
 
             pvr_prim(&sQ[l].u[i], (size_t) k * 32);
         }
-#ifdef FZX_ELAN_TEST
-        if (l == 0)
-            elan_test();
-#endif
         pvr_list_finish();
     }
     gPortStage = 22;

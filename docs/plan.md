@@ -426,5 +426,15 @@ a las lecturas, ni siquiera la variante que solo lee (`-DFZX_ELAN_PROBE`). Falta
 BIOS da un error o se cuelga). Sin pantalla no se puede seguir: hay que averiguar qué más pide la BIOS a un juego de
 NAOMI 2 (campos de la cabecera) o qué registro enciende el ELAN.
 
-Después: la lista de cada cuadro en la RAM del ELAN; los modelos 3D (naves) como ICH con su matriz, empezando por los
+**Con la pantalla delante (mismo día):** el mensaje con `Naomi2` era del loader de dc2naomi
+(`FAILED: no NAOMI header in the NetDIMM`: `loader.c` solo aceptaba `NAOMI`). Aceptando también `Naomi2` (un cambio
+de una línea, que no se dejó en el repo), la BIOS **sí enciende el ELAN**: id `e1ad0000`, revisión `0x12`, su RAM
+guarda lo escrito y WCR2 pasa a `01046290`. El juego va igual que siempre. Pero **no llega nada del ELAN a la
+imagen**, ni el triángulo transformado (ICH VR por `Link`) ni un triángulo 2D normal mandado tal cual por el puerto
+de órdenes. Tampoco al principio de la lista opaca, esperando a que el ELAN acabe antes de mandar lo demás por el
+camino directo. El registro `0x74` lee `0x3c` y no se borra al escribirlo (pasa a `0x3f`): no se comporta como en
+Flycast. `0x10` (IFCTL, que según Flycast elige la salida hacia la PVR) está a 0; sin documentación, probarlo sería a
+ciegas. **ELAN abandonado (2026-12-02)**; el código queda en esta rama (`-DFZX_ELAN_TEST`, `-DFZX_ELAN_PROBE`).
+
+Lo que se habría hecho después: la lista de cada cuadro en la RAM del ELAN; los modelos 3D (naves) como ICH con su matriz, empezando por los
 estados sin offset por vértice.
