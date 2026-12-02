@@ -294,6 +294,24 @@ index 3ac3ebd..2f245de 100644
          }
      }
  }
+diff --git a/src/game/course.c b/src/game/course.c
+index 1f6e5ec..9fdefb4 100644
+--- a/src/game/course.c
++++ b/src/game/course.c
+@@ -2522,7 +2522,13 @@ s32 func_800A2D2C(CourseInfo* arg0, Vtx* arg1) {
+     s32 var_s2;
+     Vtx* var_s3;
+ 
++#ifdef NAOMI_HOST
++    /* miniatura de Select Course (y de los récords): una sección nueva cuando la curva se aparta ~1000 unidades en vez
++     * de ~55. A ese tamaño un píxel son cientos de unidades: no se nota y son muchos menos triángulos */
++    D_800F89E8 = 1000000.0f;
++#else
+     D_800F89E8 = 3000.0f;
++#endif
+     var_s0 = arg0->courseSegments;
+     var_fs1 = 0.0f;
+     var_fs2 = Course_SplineGetBasis(var_s0, 0.0f, &sp80, 0.0f);
 diff --git a/src/game/object.c b/src/game/object.c
 index 1dcd568..2b901d0 100644
 --- a/src/game/object.c

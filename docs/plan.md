@@ -247,6 +247,12 @@ Sigue pendiente:
   entre partidas), ajustes 60, cuenta atrás 32 (33), carrera sola 60, con 2 delante 60 (52-60), con 27 delante 34-37
   (34). El sonido apenas pesa: una música pregrabada no daría cuadros, solo quitaría el petardeo (no dependería del
   cuadro). El cuello de botella es el dibujo.
+- **Select Course a 60 (placa, 2026-12-02):** lo que la frenaba eran las miniaturas de los 6 circuitos (sin dibujarlas,
+  60). `func_800A2D2C` (`game/course.c`) las genera como un tubo triangular que sigue el trazado y añade una sección
+  cuando la curva se aparta de la recta más que `sqrt(D_800F89E8)`. Con el 3000 original (~55 unidades) salían 1.773
+  vértices en las 6 (~3.500 triángulos), y a esa escala un píxel son cientos de unidades. En el parche (bajo
+  `NAOMI_HOST`) el umbral es 1.000.000 (~1000 unidades): se ve igual y la pantalla va a 60 fijos (con 100.000 daba
+  38-43). Release del menú de la .251 actualizada.
 - Herramientas de Flycast para esto: `FZX_AUTOPAD_HOLD=n` (+ `FZX_AUTOPAD_EXTRA`) deja el piloto quieto en un modo;
   trazas con `-DFZX_TRACE_FRAME=n` o `-DFZX_TRACE_MODE/AT` (ahora con `SETTILE`, `TEXTURE` y `SETTIMG`). Ojo: el
   lanzador de Flycast usa la variable `EXTRA` (no pasarla al entorno), y el tiempo de una partida cambia entre
